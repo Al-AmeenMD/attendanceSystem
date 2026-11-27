@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { ShieldAlert } from 'lucide-react';
 import { SignOutButton, SwitchAccountButton } from '@/components/auth/AuthButtons';
 import { SetupChecklist } from '@/components/SetupChecklist';
 import { getAuthContext } from '@/lib/auth/session';
@@ -25,37 +24,37 @@ export default async function UnauthorizedPage({
     params.reason === 'deactivated' || authCtx.status === 'deactivated';
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-12">
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600">
-          <ShieldAlert className="h-6 w-6" />
-        </div>
+    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-4 py-12">
+      <div className="border-t-2 border-[#B91C1C] bg-white p-7 ring-1 ring-[#E6E3DC]">
+        <p className="font-mono text-[11px] font-medium tracking-wider text-[#B91C1C] uppercase">
+          {isDeactivated ? 'Account Inactive' : 'Access Restricted'}
+        </p>
 
-        <h1 className="text-xl font-bold text-slate-900">
-          {isDeactivated ? 'Account Deactivated' : 'Gmail Not on Hub Allowlist'}
+        <h1 className="mt-2 text-lg font-semibold tracking-tight text-[#141413]">
+          {isDeactivated ? 'Your staff profile is deactivated' : 'Email not on hub allowlist'}
         </h1>
 
         {authCtx.authUser?.email && (
-          <p className="mt-2 inline-block rounded-full bg-slate-100 px-3 py-1 text-xs font-mono text-slate-700">
+          <p className="mt-3 inline-block rounded bg-[#F5F3EE] px-2.5 py-1 font-mono text-xs text-[#141413]">
             {authCtx.authUser.email}
           </p>
         )}
 
-        <p className="mt-4 text-sm leading-relaxed text-slate-600">
+        <p className="mt-3 text-xs leading-relaxed text-[#5C5A54]">
           {isDeactivated
-            ? 'Your staff profile is currently inactive. Please contact your Hub Administrator if this is a mistake.'
-            : 'Only pre-registered staff Google accounts can check in. If you signed in with a secondary personal Gmail by accident, switch to your work-registered Gmail below.'}
+            ? 'Contact your Hub Administrator if your access should be restored.'
+            : 'Only pre-registered staff Google accounts can check in. If you tapped a secondary personal Gmail by mistake, switch accounts below.'}
         </p>
 
         <div className="mt-6 space-y-3">
           <SwitchAccountButton nextPath={nextPath} />
-          <div className="flex items-center justify-center gap-3 pt-2">
+          <div className="flex items-center justify-between pt-2">
             <SignOutButton />
             <Link
               href="/"
-              className="text-xs font-medium text-slate-500 underline hover:text-slate-800"
+              className="text-xs font-medium text-[#5C5A54] underline underline-offset-2 hover:text-[#141413]"
             >
-              Back to Home
+              Home
             </Link>
           </div>
         </div>

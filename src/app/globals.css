@@ -1,20 +1,39 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
 @layer base {
   body {
-    @apply bg-slate-50 text-slate-900 antialiased;
+    background-color: #faf9f6;
+    color: #141413;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#141413]/20;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 @media print {
   @page {
     size: A4 portrait;
-    margin: 12mm;
+    margin: 14mm;
   }
 
   body {
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #111110 !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
@@ -25,7 +44,7 @@
 
   .print-poster {
     box-shadow: none !important;
-    border: 2px solid #0f172a !important;
+    border: 1.5px solid #141413 !important;
     margin: 0 auto !important;
     max-width: 100% !important;
   }

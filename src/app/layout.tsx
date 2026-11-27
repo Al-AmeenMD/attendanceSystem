@@ -1,9 +1,24 @@
 import type { Metadata, Viewport } from 'next';
+import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 
+const sans = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sans',
+  display: 'swap',
+});
+
+const mono = JetBrains_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-mono',
+  display: 'swap',
+});
+
 export const metadata: Metadata = {
-  title: 'Hub Attendance — Digital QR Check-In',
-  description: 'Fast, spoof-resistant QR code office attendance system for tech hubs.',
+  title: 'Hub Attendance — Digital Timeclock',
+  description: 'Fast, spoof-resistant QR office attendance ledger.',
 };
 
 export const viewport: Viewport = {
@@ -18,8 +33,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-slate-50 text-slate-900">{children}</body>
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+      <body className="min-h-screen bg-[#FAF9F6] font-sans text-[#141413] antialiased selection:bg-[#141413] selection:text-[#FAF9F6]">
+        {children}
+      </body>
     </html>
   );
 }

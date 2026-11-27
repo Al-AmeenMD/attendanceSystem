@@ -21,10 +21,9 @@ export default async function AdminStaffPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-bold text-slate-900">Staff Gmail Allowlist &amp; Device Locks</h1>
-        <p className="mt-1 text-xs text-slate-500">
-          Only active Google accounts listed here can sign in and scan the office QR code. Reset a
-          staff member&apos;s Device Lock whenever they switch phones.
+        <h1 className="text-xl font-semibold tracking-tight text-[#141413]">Staff Directory</h1>
+        <p className="mt-1 text-xs text-[#5C5A54]">
+          Manage allowlisted Google accounts, roles, and anti-buddy-punching device locks.
         </p>
       </div>
 

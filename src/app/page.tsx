@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowRight, CheckCircle2, Clock, QrCode, ShieldCheck } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { GoogleSignInButton, SignOutButton } from '@/components/auth/AuthButtons';
 import { SetupChecklist } from '@/components/SetupChecklist';
 import { getAuthContext } from '@/lib/auth/session';
@@ -31,110 +31,136 @@ export default async function HomePage() {
       .select('*')
       .eq('staff_id', authCtx.staff.id)
       .order('work_date', { ascending: false })
-      .limit(7);
+      .limit(10);
     recentLogs = (data as AttendanceLogRow[] | null) ?? [];
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-4 py-10">
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-900 text-white">
-              <QrCode className="h-6 w-6" />
-            </div>
-            <div>
-              <h1 className="text-lg font-bold text-slate-900">{location.name}</h1>
-              <p className="text-xs text-slate-500">Digital QR Attendance Portal</p>
-            </div>
+    <div className="min-h-screen bg-[#FAF9F6]">
+      {/* Minimal Top Bar */}
+      <header className="border-b border-[#E6E3DC] bg-white">
+        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-block h-2.5 w-2.5 rounded-xs bg-[#141413]" />
+            <span className="text-sm font-semibold tracking-tight text-[#141413]">
+              {location.name}
+            </span>
           </div>
-          {authCtx.authUser && <SignOutButton />}
+          <div className="flex items-center gap-3">
+            {authCtx.staff?.role === 'admin' && (
+              <Link
+                href="/admin"
+                className="inline-flex items-center gap-1 rounded-md bg-[#141413] px-3 py-1.5 text-xs font-medium text-[#FAF9F6] transition hover:bg-[#2A2927]"
+              >
+                Admin Console
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            )}
+            {authCtx.authUser && <SignOutButton />}
+          </div>
         </div>
+      </header>
 
+      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
         {authCtx.status === 'unauthenticated' ? (
-          <div className="mt-6 space-y-4">
-            <p className="text-sm leading-relaxed text-slate-600">
-              Scan the printed QR code at the hub entrance with your phone camera to check in or
-              out, or sign in below to view your attendance history or access the Admin Dashboard.
+          <div className="mx-auto mt-10 max-w-sm border-t-2 border-[#141413] bg-white p-7 ring-1 ring-[#E6E3DC]">
+            <p className="font-mono text-[11px] font-medium tracking-wider text-[#8C8980] uppercase">
+              Digital Attendance Ledger
             </p>
-            <GoogleSignInButton nextPath="/" label="Sign in with Google" />
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#141413]">
+              {location.name}
+            </h1>
+            <p className="mt-2 text-xs leading-relaxed text-[#5C5A54]">
+              To clock in or out, scan the printed QR poster at the office entrance. Sign in below
+              to review your shift history or manage the hub.
+            </p>
+            <div className="mt-6">
+              <GoogleSignInButton nextPath="/" label="Sign in with Google" />
+            </div>
           </div>
         ) : (
-          <div className="mt-6 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-4">
+          <div className="space-y-8">
+            {/* Staff Header */}
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E6E3DC] pb-6">
               <div>
-                <p className="text-xs text-slate-500">Signed in as</p>
-                <p className="text-sm font-bold text-slate-900">{authCtx.staff?.full_name}</p>
-                <p className="font-mono text-xs text-slate-500">{authCtx.staff?.email}</p>
-              </div>
-              {authCtx.staff?.role === 'admin' && (
-                <Link
-                  href="/admin"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-500"
-                >
-                  <ShieldCheck className="h-4 w-4" />
-                  Open Admin Dashboard
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              )}
-            </div>
-
-            <div className="rounded-xl border border-dashed border-slate-300 p-4 text-xs text-slate-600">
-              <strong className="text-slate-900">How to Check In / Out:</strong> Point your phone
-              camera at the printed QR poster at the office entrance.
-            </div>
-
-            <div>
-              <h2 className="mb-3 text-xs font-bold tracking-wider text-slate-500 uppercase">
-                Your Recent Shifts
-              </h2>
-              {recentLogs.length === 0 ? (
-                <p className="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-500">
-                  No attendance shifts recorded yet.
+                <p className="font-mono text-[11px] font-medium tracking-wider text-[#8C8980] uppercase">
+                  {authCtx.staff?.department} · {authCtx.staff?.role}
                 </p>
-              ) : (
-                <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-                  {recentLogs.map((log) => (
-                    <div
-                      key={log.id}
-                      className="flex items-center justify-between px-4 py-3 text-xs"
-                    >
-                      <div>
-                        <p className="font-semibold text-slate-900">{log.work_date}</p>
-                        <p className="text-slate-500">
-                          {formatTimeInTimezone(log.check_in_at, location.timezone)} →{' '}
-                          {log.check_out_at
-                            ? formatTimeInTimezone(log.check_out_at, location.timezone)
-                            : 'Open'}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-slate-600">
-                          {formatDuration(log.check_in_at, log.check_out_at)}
-                        </span>
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                            log.arrival_status === 'on_time'
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : 'bg-amber-50 text-amber-700'
-                          }`}
-                        >
-                          {log.arrival_status === 'on_time' ? (
-                            <CheckCircle2 className="h-3 w-3" />
-                          ) : (
-                            <Clock className="h-3 w-3" />
-                          )}
-                          {log.arrival_status === 'on_time' ? 'On Time' : 'Late'}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+                <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#141413]">
+                  {authCtx.staff?.full_name}
+                </h1>
+                <p className="mt-0.5 font-mono text-xs text-[#8C8980]">{authCtx.staff?.email}</p>
+              </div>
+              <p className="max-w-xs text-xs leading-relaxed text-[#5C5A54]">
+                Scan the printed QR poster at the entrance with your phone camera to check in or out.
+              </p>
+            </div>
+
+            {/* Personal Shift Ledger */}
+            <div>
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="font-mono text-[11px] font-semibold tracking-wider text-[#8C8980] uppercase">
+                  Recent Shifts ({location.timezone})
+                </h2>
+                <span className="font-mono text-[11px] text-[#8C8980]">
+                  Last {recentLogs.length} entries
+                </span>
+              </div>
+
+              <div className="overflow-hidden border border-[#E6E3DC] bg-white">
+                {recentLogs.length === 0 ? (
+                  <p className="px-5 py-10 text-center text-xs text-[#8C8980]">
+                    No shifts logged yet. Scan the office QR poster on your next arrival.
+                  </p>
+                ) : (
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[#E6E3DC] bg-[#F5F3EE]/60 font-mono text-[10px] font-semibold tracking-wider text-[#8C8980] uppercase">
+                      <tr>
+                        <th className="px-4 py-2.5">Date</th>
+                        <th className="px-4 py-2.5">Check In</th>
+                        <th className="px-4 py-2.5">Check Out</th>
+                        <th className="px-4 py-2.5">Duration</th>
+                        <th className="px-4 py-2.5 text-right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#EFECE6] tabular-nums">
+                      {recentLogs.map((log) => (
+                        <tr key={log.id} className="hover:bg-[#FAF9F6]">
+                          <td className="px-4 py-3 font-mono font-medium text-[#141413]">
+                            {log.work_date}
+                          </td>
+                          <td className="px-4 py-3 text-[#141413]">
+                            {formatTimeInTimezone(log.check_in_at, location.timezone)}
+                          </td>
+                          <td className="px-4 py-3 text-[#5C5A54]">
+                            {log.check_out_at
+                              ? formatTimeInTimezone(log.check_out_at, location.timezone)
+                              : '—'}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-[#5C5A54]">
+                            {formatDuration(log.check_in_at, log.check_out_at)}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <span
+                              className={`text-xs font-medium ${
+                                log.arrival_status === 'on_time'
+                                  ? 'text-[#15803D]'
+                                  : 'text-[#B45309]'
+                              }`}
+                            >
+                              {log.arrival_status === 'on_time' ? 'On time' : 'Late'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
             </div>
           </div>
         )}
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

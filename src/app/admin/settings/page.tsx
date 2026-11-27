@@ -19,10 +19,9 @@ export default async function AdminSettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-bold text-slate-900">Security Toggles &amp; Office Settings</h1>
-        <p className="mt-1 text-xs text-slate-500">
-          Toggle Office Wi-Fi IP and GPS Geofencing independently (strict AND when both are ON, or
-          switch both OFF for QR-only check-ins).
+        <h1 className="text-xl font-semibold tracking-tight text-[#141413]">Security &amp; Schedule</h1>
+        <p className="mt-1 text-xs text-[#5C5A54]">
+          Configure Wi-Fi IP rules, GPS geofencing, device binding, and office resumption hours.
         </p>
       </div>
 

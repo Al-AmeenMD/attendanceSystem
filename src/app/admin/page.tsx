@@ -1,4 +1,3 @@
-import { CheckCircle2, Clock, LogIn, UserMinus } from 'lucide-react';
 import { AttendanceTableClient } from '@/components/admin/AttendanceTableClient';
 import { getLocalWorkDate } from '@/lib/attendance/time';
 import { createAdminSupabaseClient, getOrSeedPrimaryLocation } from '@/lib/supabase/admin';
@@ -70,66 +69,52 @@ export default async function AdminOverviewPage({
   const lateTodayCount = todayLogs.filter((l) => l.arrival_status === 'late').length;
   const yetToArriveCount = Math.max(0, activeStaff.length - todayLogs.length);
 
-  const cards = [
+  const metrics = [
     {
-      label: 'In Office Now',
+      label: 'In office now',
       value: presentNowCount,
-      sub: `Today (${todayWorkDate})`,
-      icon: LogIn,
-      tone: 'text-emerald-700 bg-emerald-50',
+      meta: todayWorkDate,
     },
     {
-      label: 'Checked Out Today',
+      label: 'Checked out',
       value: checkedOutTodayCount,
-      sub: 'Completed shift',
-      icon: CheckCircle2,
-      tone: 'text-indigo-700 bg-indigo-50',
+      meta: 'Completed today',
     },
     {
-      label: 'Late Today',
+      label: 'Late arrivals',
       value: lateTodayCount,
-      sub: `After ${location.work_start_time.slice(0, 5)} + ${location.grace_period_minutes}m`,
-      icon: Clock,
-      tone: 'text-amber-700 bg-amber-50',
+      meta: `After ${location.work_start_time.slice(0, 5)} +${location.grace_period_minutes}m`,
     },
     {
-      label: 'Yet to Arrive',
+      label: 'Not yet in',
       value: yetToArriveCount,
-      sub: `Of ${activeStaff.length} active staff`,
-      icon: UserMinus,
-      tone: 'text-slate-700 bg-slate-100',
+      meta: `Of ${activeStaff.length} active staff`,
     },
   ];
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-slate-900">Live Attendance Overview</h1>
-        <p className="mt-1 text-xs text-slate-500">
-          Monitor who is in the building, resolve missed check-outs, and export payroll CSVs.
-        </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-[#141413]">Attendance</h1>
+          <p className="mt-1 text-xs text-[#5C5A54]">
+            Daily check-in ledger, missed check-out resolution, and CSV export.
+          </p>
+        </div>
+        <span className="font-mono text-xs text-[#8C8980]">{todayWorkDate}</span>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-        {cards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <div
-              key={card.label}
-              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500">{card.label}</span>
-                <span className={`rounded-lg p-1.5 ${card.tone}`}>
-                  <Icon className="h-4 w-4" />
-                </span>
-              </div>
-              <p className="mt-2 text-2xl font-bold text-slate-900">{card.value}</p>
-              <p className="mt-0.5 text-[11px] text-slate-400">{card.sub}</p>
-            </div>
-          );
-        })}
+      {/* Unified Hairline Metric Bar */}
+      <div className="grid grid-cols-2 divide-x divide-y divide-[#E6E3DC] border border-[#E6E3DC] bg-white sm:grid-cols-4 sm:divide-y-0">
+        {metrics.map((m) => (
+          <div key={m.label} className="px-5 py-4">
+            <p className="text-xs font-medium text-[#5C5A54]">{m.label}</p>
+            <p className="mt-2 text-3xl font-semibold tracking-tight text-[#141413] tabular-nums">
+              {m.value}
+            </p>
+            <p className="mt-1 font-mono text-[11px] text-[#8C8980]">{m.meta}</p>
+          </div>
+        ))}
       </div>
 
       <AttendanceTableClient

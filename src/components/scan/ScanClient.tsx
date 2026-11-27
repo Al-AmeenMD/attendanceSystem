@@ -3,19 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  Copy,
-  ExternalLink,
-  LogOut as CheckOutIcon,
-  MapPin,
-  QrCode,
-  ShieldCheck,
-  Smartphone,
-  Wifi,
-} from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, Check, Copy, ExternalLink } from 'lucide-react';
 import { GoogleSignInButton, SignOutButton, SwitchAccountButton } from '@/components/auth/AuthButtons';
 import { formatDuration, formatTimeInTimezone, getShiftState } from '@/lib/attendance/time';
 import { buildChromeIntentUrl, type WebViewDetection } from '@/lib/attendance/webview';
@@ -87,7 +75,7 @@ export function ScanClient({
   const currentLocalDateLabel = useMemo(() => {
     return new Intl.DateTimeFormat('en-US', {
       timeZone: location.timezone,
-      weekday: 'long',
+      weekday: 'short',
       month: 'short',
       day: 'numeric',
     }).format(now);
@@ -111,7 +99,7 @@ export function ScanClient({
       throw new Error('Your browser does not support GPS geolocation.');
     }
 
-    setStatusNote('Checking office GPS geofence...');
+    setStatusNote('Verifying office GPS geofence...');
     return new Promise((resolve, reject) => {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
@@ -125,13 +113,13 @@ export function ScanClient({
           if (err.code === err.PERMISSION_DENIED) {
             reject(
               new Error(
-                'Location access was denied. Please allow Location Permission for this site in Chrome/Safari settings and retry.'
+                'Location permission was denied. Allow Location access for this site in Chrome/Safari settings and retry.'
               )
             );
           } else {
             reject(
               new Error(
-                'Unable to determine your GPS position. Ensure Location Services are turned on and retry.'
+                'Unable to determine your GPS position. Ensure Location Services are enabled and retry.'
               )
             );
           }
@@ -153,7 +141,7 @@ export function ScanClient({
 
     try {
       const gps = await acquireGpsIfNeeded();
-      setStatusNote('Recording attendance...');
+      setStatusNote('Recording entry...');
 
       const res = await fetch('/api/attendance/punch', {
         method: 'POST',
@@ -174,8 +162,8 @@ export function ScanClient({
       setConfirmCheckout(false);
       setStatusNote(
         data.action === 'check_in'
-          ? 'Checked in! Have a productive day.'
-          : 'Checked out! See you tomorrow.'
+          ? 'Arrival logged. Have a productive day.'
+          : 'Departure logged. Shift complete.'
       );
       router.refresh();
     } catch (err) {
@@ -188,364 +176,328 @@ export function ScanClient({
 
   const showWebViewBlock = webView.isWebView && !bypassWebViewWarning;
 
+  const activeGuards = [
+    location.wifi_check_enabled ? 'Office Wi-Fi' : null,
+    location.gps_check_enabled ? `GPS ${location.geofence_radius_meters}m` : null,
+    location.device_binding_enabled ? 'Device Lock' : null,
+  ].filter(Boolean);
+
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-between px-4 py-6">
-      {/* Top Header */}
+      {/* Top Identity Bar */}
       <header className="flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
-            <QrCode className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-sm font-bold text-slate-900">{location.name}</p>
-            <p className="text-xs text-slate-500">{currentLocalDateLabel}</p>
-          </div>
+        <div className="flex items-center gap-2">
+          <span className="inline-block h-2.5 w-2.5 rounded-xs bg-[#141413]" />
+          <span className="text-sm font-semibold tracking-tight text-[#141413]">
+            {location.name}
+          </span>
         </div>
         {staff?.role === 'admin' && (
           <Link
             href="/admin"
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-100"
+            className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[#5C5A54] hover:text-[#141413]"
           >
-            Admin Panel
+            Admin
+            <ArrowUpRight className="h-3.5 w-3.5" />
           </Link>
         )}
       </header>
 
-      {/* Main Card */}
       <section className="my-6 space-y-4">
-        {/* 1. In-App Camera / Social WebView Guard */}
+        {/* In-App WebView Guard */}
         {showWebViewBlock && (
-          <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-5 shadow-sm">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-amber-600" />
+          <div className="border-l-2 border-[#B45309] bg-[#FEF8EC] p-4 ring-1 ring-[#E7CFA3]">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]" />
               <div>
-                <h2 className="text-base font-bold text-amber-950">
-                  Open in Chrome or Safari Required
+                <h2 className="text-sm font-semibold text-[#784306]">
+                  Open in Chrome or Safari
                 </h2>
-                <p className="mt-1 text-xs leading-relaxed text-amber-900">
-                  You opened this QR scan inside{' '}
-                  <strong>{webView.appName ?? 'an in-app scanner'}</strong>. Embedded browsers
-                  block Google Sign-In and isolate your persistent Device Lock cookie.
+                <p className="mt-1 text-xs leading-relaxed text-[#784306]/90">
+                  Detected <strong>{webView.appName ?? 'in-app browser'}</strong>. Embedded
+                  scanners block Google Sign-In and isolate your persistent Device Lock cookie.
                 </p>
               </div>
             </div>
 
-            <div className="mt-4 space-y-2.5">
+            <div className="mt-4 space-y-2">
               {webView.os === 'android' && chromeIntentUrl && (
                 <a
                   href={chromeIntentUrl}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-sm"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#141413] px-4 py-2.5 text-xs font-semibold text-[#FAF9F6]"
                 >
-                  <ExternalLink className="h-4 w-4" />
-                  Open Directly in Chrome
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Open in Chrome
                 </a>
               )}
-
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-400 bg-white px-4 py-2.5 text-xs font-semibold text-amber-950 hover:bg-amber-100"
+                className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#D8BE8C] bg-white px-4 py-2 text-xs font-medium text-[#784306]"
               >
-                <Copy className="h-4 w-4" />
-                {copiedUrl ? 'Link Copied! Paste in Safari or Chrome' : 'Copy Scan Link'}
+                <Copy className="h-3.5 w-3.5" />
+                {copiedUrl ? 'Copied — paste in Safari or Chrome' : 'Copy scan link'}
               </button>
-
-              <p className="text-center text-[11px] text-amber-800">
-                Tip: Tap the <strong>⋮</strong> or <strong>⋯</strong> menu in the corner and choose{' '}
-                <strong>&ldquo;Open in Browser / Safari / Chrome&rdquo;</strong>.
-              </p>
-
-              <div className="pt-1 text-center">
-                <button
-                  type="button"
-                  onClick={() => setBypassWebViewWarning(true)}
-                  className="text-[11px] font-medium text-amber-700 underline"
-                >
-                  I am already in my main browser — continue anyway
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setBypassWebViewWarning(true)}
+                className="block w-full pt-1 text-center text-[11px] text-[#784306]/80 underline underline-offset-2"
+              >
+                Continue anyway
+              </button>
             </div>
           </div>
         )}
 
-        {/* 2. Invalid / Missing QR Token */}
-        {!tokenValid ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600">
-              <QrCode className="h-6 w-6" />
+        {/* Timeclock Card */}
+        <div className="overflow-hidden border border-[#DFDCD4] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
+          {/* Dark Carbon Live Clock Header */}
+          <div className="bg-[#141413] px-5 py-5 text-[#FAF9F6]">
+            <div className="flex items-center justify-between font-mono text-[11px] text-[#A3A096]">
+              <span>{currentLocalDateLabel}</span>
+              <span>{location.timezone}</span>
             </div>
-            <h1 className="text-lg font-bold text-slate-900">
-              {qrToken ? 'Invalid or Outdated QR Code' : 'Scan the Office QR Poster'}
-            </h1>
-            <p className="mt-2 text-sm text-slate-600">
-              {qrToken
-                ? 'This QR code is no longer active (an admin may have printed a new sheet). Please scan the current printed QR poster at the office.'
-                : 'Point your phone camera at the printed QR code poster at the hub entrance to check in or check out.'}
+            <p className="mt-2 font-mono text-3xl font-medium tracking-tight tabular-nums">
+              {currentLocalTime}
             </p>
           </div>
-        ) : authStatus === 'unauthenticated' ? (
-          /* 3. Sign In Card */
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="mb-5 text-center">
-              <p className="font-mono text-2xl font-bold tracking-tight text-slate-900">
-                {currentLocalTime}
-              </p>
-              <h1 className="mt-2 text-lg font-bold text-slate-900">Staff Attendance Check-In</h1>
-              <p className="mt-1 text-xs text-slate-500">
-                Sign in once with your registered Google account. You&apos;ll stay signed in for
-                one-tap morning scans.
-              </p>
-            </div>
 
-            <GoogleSignInButton nextPath={nextScanPath} disabled={showWebViewBlock} />
-          </div>
-        ) : authStatus !== 'authorized' || !staff ? (
-          /* 4. Not Allowlisted / Deactivated */
-          <div className="rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-sm">
-            <h1 className="text-lg font-bold text-slate-900">
-              {authStatus === 'deactivated' ? 'Account Inactive' : 'Email Not on Allowlist'}
-            </h1>
-            {signedInEmail && (
-              <p className="mt-2 inline-block rounded-full bg-slate-100 px-3 py-1 font-mono text-xs text-slate-700">
-                {signedInEmail}
-              </p>
-            )}
-            <p className="mt-3 text-xs leading-relaxed text-slate-600">
-              Ask your Hub Admin to add your Gmail to the Staff Allowlist, or switch to your
-              registered Google account.
-            </p>
-            <div className="mt-5">
-              <SwitchAccountButton nextPath={nextScanPath} />
-            </div>
-          </div>
-        ) : (
-          /* 5. Authorized Staff Punch Card */
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div>
-                <p className="text-xs font-medium text-slate-500">{staff.department}</p>
-                <h1 className="text-lg font-bold text-slate-900">{staff.full_name}</h1>
+          <div className="p-5">
+            {!tokenValid ? (
+              <div className="py-3">
+                <p className="font-mono text-[11px] font-semibold tracking-wider text-[#B91C1C] uppercase">
+                  {qrToken ? 'Expired Poster' : 'No QR Token'}
+                </p>
+                <h1 className="mt-1.5 text-base font-semibold text-[#141413]">
+                  {qrToken ? 'This QR code is no longer active' : 'Scan the entrance QR poster'}
+                </h1>
+                <p className="mt-2 text-xs leading-relaxed text-[#5C5A54]">
+                  {qrToken
+                    ? 'An administrator has regenerated the office poster. Please scan the current printed sheet at the entrance.'
+                    : 'Point your phone camera at the printed QR poster at the office entrance to check in or out.'}
+                </p>
               </div>
-              <div className="text-right">
-                <p className="font-mono text-lg font-bold text-slate-900">{currentLocalTime}</p>
-                <p className="text-[11px] text-slate-400">{location.timezone}</p>
-              </div>
-            </div>
-
-            {/* Active Verification Pills */}
-            <div className="mt-4 flex flex-wrap gap-1.5">
-              {location.wifi_check_enabled && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-700">
-                  <Wifi className="h-3 w-3" /> Office Wi-Fi Required
-                </span>
-              )}
-              {location.gps_check_enabled && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-medium text-violet-700">
-                  <MapPin className="h-3 w-3" /> GPS Geofence ({location.geofence_radius_meters}m)
-                </span>
-              )}
-              {location.device_binding_enabled && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700">
-                  <Smartphone className="h-3 w-3" /> Device Lock Active
-                </span>
-              )}
-              {!location.wifi_check_enabled && !location.gps_check_enabled && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
-                  <ShieldCheck className="h-3 w-3" /> QR Verified Mode
-                </span>
-              )}
-            </div>
-
-            {/* Error Banner */}
-            {errorMessage && (
-              <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-medium leading-relaxed text-rose-800">
-                {errorMessage}
-              </div>
-            )}
-
-            {/* Status / Success Banner */}
-            {statusNote && !errorMessage && (
-              <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-center text-xs font-semibold text-emerald-800">
-                {statusNote}
-              </div>
-            )}
-
-            {/* Shift Action Area */}
-            <div className="mt-6">
-              {shift.state === 'READY_TO_CHECK_IN' && (
-                <button
-                  type="button"
-                  disabled={submitting || showWebViewBlock}
-                  onClick={() => handlePunch(false)}
-                  className="flex w-full flex-col items-center justify-center rounded-2xl bg-emerald-600 px-6 py-5 text-white shadow-md transition hover:bg-emerald-500 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <CheckCircle2 className="mb-1.5 h-7 w-7" />
-                  <span className="text-base font-bold">
-                    {submitting ? 'Checking In...' : 'Tap to Check In'}
-                  </span>
-                  <span className="mt-0.5 text-xs text-emerald-100">
-                    Resumption: {location.work_start_time.slice(0, 5)} (+
-                    {location.grace_period_minutes}m grace)
-                  </span>
-                </button>
-              )}
-
-              {shift.state === 'CHECKED_IN_COOLDOWN' && todayLog && (
-                <div className="space-y-4">
-                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-center">
-                    <CheckCircle2 className="mx-auto h-7 w-7 text-emerald-600" />
-                    <p className="mt-1.5 text-sm font-bold text-emerald-950">
-                      Checked In at {formatTimeInTimezone(todayLog.check_in_at, location.timezone)}
-                    </p>
-                    <span
-                      className={`mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                        todayLog.arrival_status === 'on_time'
-                          ? 'bg-emerald-200/70 text-emerald-900'
-                          : 'bg-amber-200/80 text-amber-900'
-                      }`}
-                    >
-                      {todayLog.arrival_status === 'on_time' ? 'On Time' : 'Late Arrival'}
-                    </span>
-                    <p className="mt-2 text-xs text-slate-600">
-                      Check-out unlocks in{' '}
-                      <span className="font-mono font-semibold">
-                        {Math.floor(shift.cooldownRemainingSeconds / 60)}m{' '}
-                        {shift.cooldownRemainingSeconds % 60}s
-                      </span>{' '}
-                      to prevent accidental double-scans.
-                    </p>
-                  </div>
-
-                  {!confirmCheckout ? (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmCheckout(true)}
-                      className="w-full text-center text-xs font-medium text-slate-500 underline hover:text-slate-800"
-                    >
-                      Leaving right now? Check out early
-                    </button>
-                  ) : (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-center">
-                      <p className="text-xs font-medium text-amber-900">
-                        Only 1 shift is recorded per day. End today&apos;s shift now?
-                      </p>
-                      <div className="mt-3 flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setConfirmCheckout(false)}
-                          className="flex-1 rounded-lg border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-700"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          disabled={submitting}
-                          onClick={() => handlePunch(true)}
-                          className="flex-1 rounded-lg bg-slate-900 py-2 text-xs font-semibold text-white"
-                        >
-                          {submitting ? 'Saving...' : 'Confirm Check Out'}
-                        </button>
-                      </div>
-                    </div>
-                  )}
+            ) : authStatus === 'unauthenticated' ? (
+              <div className="space-y-4">
+                <div>
+                  <h1 className="text-base font-semibold text-[#141413]">Staff Sign-In</h1>
+                  <p className="mt-1 text-xs leading-relaxed text-[#5C5A54]">
+                    Sign in once with your allowlisted Google account. Your session stays active
+                    for one-tap daily scans.
+                  </p>
                 </div>
-              )}
-
-              {shift.state === 'READY_TO_CHECK_OUT' && todayLog && (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-xs">
-                    <div>
-                      <span className="text-slate-500">Checked in:</span>{' '}
-                      <strong className="text-slate-900">
-                        {formatTimeInTimezone(todayLog.check_in_at, location.timezone)}
-                      </strong>
-                    </div>
-                    <div className="flex items-center gap-1 font-medium text-emerald-700">
-                      <Clock className="h-3.5 w-3.5" />
-                      Active Shift
-                    </div>
+                <GoogleSignInButton nextPath={nextScanPath} disabled={showWebViewBlock} />
+              </div>
+            ) : authStatus !== 'authorized' || !staff ? (
+              <div className="space-y-4">
+                <div>
+                  <p className="font-mono text-[11px] font-semibold tracking-wider text-[#B91C1C] uppercase">
+                    {authStatus === 'deactivated' ? 'Account Inactive' : 'Not Allowlisted'}
+                  </p>
+                  <p className="mt-1.5 font-mono text-xs text-[#141413]">{signedInEmail}</p>
+                  <p className="mt-2 text-xs leading-relaxed text-[#5C5A54]">
+                    This Gmail is not registered on the hub allowlist. Switch to your registered
+                    Google account or ask an Admin to add you.
+                  </p>
+                </div>
+                <SwitchAccountButton nextPath={nextScanPath} />
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {/* Staff Identity */}
+                <div className="flex items-start justify-between border-b border-[#EFECE6] pb-4">
+                  <div>
+                    <h1 className="text-base font-semibold text-[#141413]">{staff.full_name}</h1>
+                    <p className="mt-0.5 text-xs text-[#5C5A54]">{staff.department}</p>
                   </div>
+                  <span className="font-mono text-[11px] text-[#8C8980]">
+                    Start {location.work_start_time.slice(0, 5)}
+                  </span>
+                </div>
 
-                  {!confirmCheckout ? (
-                    <button
-                      type="button"
-                      disabled={submitting || showWebViewBlock}
-                      onClick={() => setConfirmCheckout(true)}
-                      className="flex w-full flex-col items-center justify-center rounded-2xl bg-slate-900 px-6 py-5 text-white shadow-md transition hover:bg-slate-800 disabled:opacity-50"
-                    >
-                      <CheckOutIcon className="mb-1.5 h-6 w-6" />
-                      <span className="text-base font-bold">Check Out for Today</span>
-                      <span className="mt-0.5 text-xs text-slate-300">
-                        Tap when leaving the office
+                {/* Error Message */}
+                {errorMessage && (
+                  <div className="border-l-2 border-[#B91C1C] bg-[#FDF2F2] px-3.5 py-3 text-xs leading-relaxed text-[#991B1B]">
+                    {errorMessage}
+                  </div>
+                )}
+
+                {/* Success / Progress Message */}
+                {statusNote && !errorMessage && (
+                  <div className="border-l-2 border-[#15803D] bg-[#F2FBF5] px-3.5 py-2.5 text-xs font-medium text-[#166534]">
+                    {statusNote}
+                  </div>
+                )}
+
+                {/* Shift Action States */}
+                {shift.state === 'READY_TO_CHECK_IN' && (
+                  <button
+                    type="button"
+                    disabled={submitting || showWebViewBlock}
+                    onClick={() => handlePunch(false)}
+                    className="flex w-full items-center justify-between rounded-lg bg-[#15803D] px-5 py-4 text-left text-white transition hover:bg-[#166534] active:translate-y-[0.5px] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold">
+                        {submitting ? 'Verifying & Recording...' : 'Check In'}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[11px] text-white/80">
+                        Grace window until +{location.grace_period_minutes}m
+                      </p>
+                    </div>
+                    <Check className="h-5 w-5" />
+                  </button>
+                )}
+
+                {shift.state === 'CHECKED_IN_COOLDOWN' && todayLog && (
+                  <div className="space-y-4">
+                    <div className="border border-[#CFE8D6] bg-[#F4FBF6] p-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-[#166534]">Checked In</span>
+                        <span className="font-mono text-xs font-semibold text-[#141413] tabular-nums">
+                          {formatTimeInTimezone(todayLog.check_in_at, location.timezone)}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs text-[#5C5A54] tabular-nums">
+                        Check-out unlocks in{' '}
+                        <strong className="font-mono text-[#141413]">
+                          {Math.floor(shift.cooldownRemainingSeconds / 60)}m{' '}
+                          {String(shift.cooldownRemainingSeconds % 60).padStart(2, '0')}s
+                        </strong>{' '}
+                        to prevent accidental double-scans.
+                      </p>
+                    </div>
+
+                    {!confirmCheckout ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmCheckout(true)}
+                        className="w-full text-center text-xs text-[#5C5A54] underline underline-offset-2 hover:text-[#141413]"
+                      >
+                        Leaving immediately? Check out early
+                      </button>
+                    ) : (
+                      <div className="border border-[#E6E3DC] bg-[#FAF9F6] p-4">
+                        <p className="text-xs font-medium text-[#141413]">
+                          End today&apos;s shift now? Only one shift is recorded per day.
+                        </p>
+                        <div className="mt-3 flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmCheckout(false)}
+                            className="flex-1 rounded-md border border-[#D8D5CD] bg-white py-2 text-xs font-medium text-[#5C5A54]"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => handlePunch(true)}
+                            className="flex-1 rounded-md bg-[#141413] py-2 text-xs font-medium text-[#FAF9F6]"
+                          >
+                            {submitting ? 'Saving...' : 'Confirm Check Out'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {shift.state === 'READY_TO_CHECK_OUT' && todayLog && (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between border-y border-[#EFECE6] py-3 text-xs">
+                      <span className="text-[#5C5A54]">Checked in at</span>
+                      <span className="font-mono font-semibold text-[#141413] tabular-nums">
+                        {formatTimeInTimezone(todayLog.check_in_at, location.timezone)}
                       </span>
-                    </button>
-                  ) : (
-                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center">
-                      <p className="text-sm font-semibold text-slate-900">
-                        Confirm Check-Out for Today?
-                      </p>
-                      <p className="mt-1 text-xs text-slate-600">
-                        One shift is allowed per day. Once checked out, today&apos;s shift is
-                        complete.
-                      </p>
-                      <div className="mt-4 flex gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() => setConfirmCheckout(false)}
-                          className="flex-1 rounded-xl border border-slate-300 bg-white py-2.5 text-xs font-semibold text-slate-700"
-                        >
-                          Stay Checked In
-                        </button>
-                        <button
-                          type="button"
-                          disabled={submitting}
-                          onClick={() => handlePunch(false)}
-                          className="flex-1 rounded-xl bg-slate-900 py-2.5 text-xs font-semibold text-white"
-                        >
-                          {submitting ? 'Checking Out...' : 'Yes, Check Out'}
-                        </button>
+                    </div>
+
+                    {!confirmCheckout ? (
+                      <button
+                        type="button"
+                        disabled={submitting || showWebViewBlock}
+                        onClick={() => setConfirmCheckout(true)}
+                        className="flex w-full items-center justify-between rounded-lg bg-[#141413] px-5 py-4 text-left text-[#FAF9F6] transition hover:bg-[#2A2927] disabled:opacity-50"
+                      >
+                        <div>
+                          <p className="text-sm font-semibold">Check Out</p>
+                          <p className="mt-0.5 font-mono text-[11px] text-[#A3A096]">
+                            End today&apos;s shift
+                          </p>
+                        </div>
+                        <ArrowUpRight className="h-5 w-5" />
+                      </button>
+                    ) : (
+                      <div className="border border-[#E6E3DC] bg-[#FAF9F6] p-4">
+                        <p className="text-xs font-semibold text-[#141413]">
+                          Confirm Check-Out for Today?
+                        </p>
+                        <p className="mt-1 text-xs text-[#5C5A54]">
+                          One shift is allowed per day. This closes your attendance record for today.
+                        </p>
+                        <div className="mt-3.5 flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmCheckout(false)}
+                            className="flex-1 rounded-md border border-[#D8D5CD] bg-white py-2 text-xs font-medium text-[#5C5A54]"
+                          >
+                            Stay Checked In
+                          </button>
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => handlePunch(false)}
+                            className="flex-1 rounded-md bg-[#141413] py-2 text-xs font-medium text-[#FAF9F6]"
+                          >
+                            {submitting ? 'Saving...' : 'Yes, Check Out'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {shift.state === 'SHIFT_COMPLETED' && todayLog && (
+                  <div className="space-y-3 border border-[#E6E3DC] bg-[#FAF9F6] p-4">
+                    <p className="font-mono text-[11px] font-semibold tracking-wider text-[#15803D] uppercase">
+                      Shift Complete
+                    </p>
+                    <div className="grid grid-cols-3 divide-x divide-[#E6E3DC] border-t border-[#E6E3DC] pt-3 tabular-nums">
+                      <div className="pr-2">
+                        <p className="font-mono text-[10px] text-[#8C8980] uppercase">In</p>
+                        <p className="mt-0.5 text-xs font-semibold text-[#141413]">
+                          {formatTimeInTimezone(todayLog.check_in_at, location.timezone)}
+                        </p>
+                      </div>
+                      <div className="px-2">
+                        <p className="font-mono text-[10px] text-[#8C8980] uppercase">Out</p>
+                        <p className="mt-0.5 text-xs font-semibold text-[#141413]">
+                          {formatTimeInTimezone(todayLog.check_out_at, location.timezone)}
+                        </p>
+                      </div>
+                      <div className="pl-2">
+                        <p className="font-mono text-[10px] text-[#8C8980] uppercase">Total</p>
+                        <p className="mt-0.5 font-mono text-xs font-semibold text-[#141413]">
+                          {formatDuration(todayLog.check_in_at, todayLog.check_out_at)}
+                        </p>
                       </div>
                     </div>
-                  )}
-                </div>
-              )}
-
-              {shift.state === 'SHIFT_COMPLETED' && todayLog && (
-                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-center">
-                  <CheckCircle2 className="mx-auto h-8 w-8 text-indigo-600" />
-                  <h2 className="mt-2 text-base font-bold text-slate-900">
-                    Today&apos;s Shift Completed
-                  </h2>
-                  <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-white p-3 text-xs shadow-2xs">
-                    <div>
-                      <p className="text-slate-400">In</p>
-                      <p className="mt-0.5 font-semibold text-slate-900">
-                        {formatTimeInTimezone(todayLog.check_in_at, location.timezone)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-slate-400">Out</p>
-                      <p className="mt-0.5 font-semibold text-slate-900">
-                        {formatTimeInTimezone(todayLog.check_out_at, location.timezone)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-slate-400">Duration</p>
-                      <p className="mt-0.5 font-semibold text-indigo-700">
-                        {formatDuration(todayLog.check_in_at, todayLog.check_out_at)}
-                      </p>
-                    </div>
                   </div>
-                </div>
-              )}
-            </div>
+                )}
+
+                {/* Subtle Verification Footnote */}
+                <p className="pt-1 font-mono text-[10px] text-[#8C8980]">
+                  Guards:{' '}
+                  {activeGuards.length > 0 ? activeGuards.join(' · ') : 'QR Token + Allowlist'}
+                </p>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </section>
 
-      {/* Footer */}
-      <footer className="flex items-center justify-between border-t border-slate-200/80 pt-4 text-xs text-slate-500">
-        <span>{signedInEmail ?? 'Not signed in'}</span>
+      <footer className="flex items-center justify-between border-t border-[#E6E3DC] pt-4 text-xs text-[#8C8980]">
+        <span className="truncate font-mono text-[11px]">{signedInEmail ?? 'Not signed in'}</span>
         {signedInEmail && <SignOutButton />}
       </footer>
     </main>
