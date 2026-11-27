@@ -40,19 +40,14 @@ export function GoogleSignInButton({
 }) {
   const [loading, setLoading] = useState(false);
 
-  async function handleSignIn() {
+  function handleSignIn() {
     setLoading(true);
-    const supabase = createBrowserSupabaseClient();
-    const callbackUrl = new URL('/auth/callback', window.location.origin);
-    callbackUrl.searchParams.set('next', nextPath);
-
-    await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: callbackUrl.toString(),
-        queryParams: forceAccountSelect ? { prompt: 'select_account' } : undefined,
-      },
-    });
+    const startUrl = new URL('/api/auth/google/start', window.location.origin);
+    startUrl.searchParams.set('next', nextPath);
+    if (forceAccountSelect) {
+      startUrl.searchParams.set('prompt', 'select_account');
+    }
+    window.location.href = startUrl.toString();
   }
 
   return (
@@ -75,16 +70,10 @@ export function SwitchAccountButton({ nextPath = '/scan' }: { nextPath?: string 
     setLoading(true);
     const supabase = createBrowserSupabaseClient();
     await supabase.auth.signOut();
-    const callbackUrl = new URL('/auth/callback', window.location.origin);
-    callbackUrl.searchParams.set('next', nextPath);
-
-    await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: callbackUrl.toString(),
-        queryParams: { prompt: 'select_account' },
-      },
-    });
+    const startUrl = new URL('/api/auth/google/start', window.location.origin);
+    startUrl.searchParams.set('next', nextPath);
+    startUrl.searchParams.set('prompt', 'select_account');
+    window.location.href = startUrl.toString();
   }
 
   return (
