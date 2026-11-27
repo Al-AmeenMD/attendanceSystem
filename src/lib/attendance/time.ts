@@ -1,0 +1,168 @@
+import type { ArrivalStatus, ShiftState } from '@/types/database';
+
+export const DEFAULT_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
+
+export interface LocalDateTimeParts {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+  workDate: string; // YYYY-MM-DD
+}
+
+export function getLocalDateTimeParts(date: Date, timezone: string): LocalDateTimeParts {
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+
+  const parts = formatter.formatToParts(date);
+  const lookup: Record<string, string> = {};
+  for (const part of parts) {
+    if (part.type !== 'literal') {
+      lookup[part.type] = part.value;
+    }
+  }
+
+  const year = Number(lookup.year);
+  const month = Number(lookup.month);
+  const day = Number(lookup.day);
+  const hour = Number(lookup.hour === '24' ? '0' : lookup.hour);
+  const minute = Number(lookup.minute);
+  const second = Number(lookup.second);
+
+  const workDate = `${lookup.year}-${lookup.month}-${lookup.day}`;
+  return { year, month, day, hour, minute, second, workDate };
+}
+
+export function getLocalWorkDate(date: Date, timezone: string): string {
+  return getLocalDateTimeParts(date, timezone).workDate;
+}
+
+export function parseWorkStartTimeSeconds(workStartTime: string): number {
+  const segments = workStartTime.trim().split(':').map(Number);
+  const hours = segments[0] ?? 9;
+  const minutes = segments[1] ?? 0;
+  const seconds = segments[2] ?? 0;
+  return hours * 3600 + minutes * 60 + seconds;
+}
+
+export function evaluateArrivalStatus(
+  checkInDate: Date,
+  timezone: string,
+  workStartTime: string,
+  gracePeriodMinutes: number
+): ArrivalStatus {
+  const local = getLocalDateTimeParts(checkInDate, timezone);
+  const arrivalSeconds = local.hour * 3600 + local.minute * 60 + local.second;
+  const cutoffSeconds =
+    parseWorkStartTimeSeconds(workStartTime) + Math.max(0, gracePeriodMinutes) * 60;
+
+  return arrivalSeconds <= cutoffSeconds ? 'on_time' : 'late';
+}
+
+export function getShiftState(
+  todayLog: { check_in_at: string; check_out_at: string | null } | null,
+  now: Date = new Date(),
+  cooldownMs: number = DEFAULT_COOLDOWN_MS
+): {
+  state: ShiftState;
+  cooldownRemainingSeconds: number;
+} {
+  if (!todayLog) {
+    return { state: 'READY_TO_CHECK_IN', cooldownRemainingSeconds: 0 };
+  }
+
+  if (todayLog.check_out_at) {
+    return { state: 'SHIFT_COMPLETED', cooldownRemainingSeconds: 0 };
+  }
+
+  const checkInMs = new Date(todayLog.check_in_at).getTime();
+  const elapsedMs = now.getTime() - checkInMs;
+
+  if (elapsedMs < cooldownMs) {
+    const remaining = Math.max(1, Math.ceil((cooldownMs - elapsedMs) / 1000));
+    return { state: 'CHECKED_IN_COOLDOWN', cooldownRemainingSeconds: remaining };
+  }
+
+  return { state: 'READY_TO_CHECK_OUT', cooldownRemainingSeconds: 0 };
+}
+
+/**
+ * Converts a local date ("YYYY-MM-DD") and local time ("HH:MM" or "HH:MM:SS")
+ * in the hub's IANA timezone into an accurate UTC ISO timestamp string.
+ * Used when admins manually override or close shifts in the hub's local time.
+ */
+export function localDateTimeToUtcIso(
+  workDate: string,
+  localTime: string,
+  timezone: string
+): string {
+  const [year, month, day] = workDate.split('-').map(Number);
+  const timeParts = localTime.split(':').map(Number);
+  const hour = timeParts[0] ?? 0;
+  const minute = timeParts[1] ?? 0;
+  const second = timeParts[2] ?? 0;
+
+  // Initial guess treating local components as UTC, then refine by timezone offset diff
+  const utcGuessMs = Date.UTC(year, month - 1, day, hour, minute, second);
+  const guessDate = new Date(utcGuessMs);
+  const actualParts = getLocalDateTimeParts(guessDate, timezone);
+  const representedAsUtcMs = Date.UTC(
+    actualParts.year,
+    actualParts.month - 1,
+    actualParts.day,
+    actualParts.hour,
+    actualParts.minute,
+    actualParts.second
+  );
+
+  const offsetMs = representedAsUtcMs - utcGuessMs;
+  return new Date(utcGuessMs - offsetMs).toISOString();
+}
+
+export function formatTimeInTimezone(
+  isoString: string | null | undefined,
+  timezone: string
+): string {
+  if (!isoString) return '—';
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  }).format(new Date(isoString));
+}
+
+export function formatTimeInputValue(
+  isoString: string | null | undefined,
+  timezone: string
+): string {
+  if (!isoString) return '';
+  const parts = getLocalDateTimeParts(new Date(isoString), timezone);
+  const hh = String(parts.hour).padStart(2, '0');
+  const mm = String(parts.minute).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+export function formatDuration(
+  checkInIso: string,
+  checkOutIso: string | null | undefined
+): string {
+  if (!checkOutIso) return 'In progress';
+  const diffMs = new Date(checkOutIso).getTime() - new Date(checkInIso).getTime();
+  if (diffMs <= 0) return '0m';
+  const totalMinutes = Math.round(diffMs / 60000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours === 0) return `${minutes}m`;
+  return `${hours}h ${minutes}m`;
+}
