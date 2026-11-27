@@ -87,16 +87,10 @@ export default async function AdminLayout({
       {/* Desktop Left Sidebar */}
       <aside className="no-print hidden w-60 shrink-0 flex-col justify-between border-r border-[#E6E3DC] bg-[#F5F3EE]/70 px-4 py-5 lg:flex">
         <div>
-          <Link href="/admin" className="block px-2 pb-5">
-            <div className="flex items-center gap-2">
-              <span className="inline-block h-2.5 w-2.5 rounded-xs bg-[#141413]" />
-              <span className="text-sm font-semibold tracking-tight text-[#141413]">
-                {location.name}
-              </span>
-            </div>
-            <p className="mt-1 pl-4.5 font-mono text-[11px] text-[#8C8980]">
-              {location.timezone}
-            </p>
+          <Link href="/admin" className="block px-3 pb-5">
+            <span className="text-sm font-semibold tracking-tight text-[#141413]">
+              {location.name}
+            </span>
           </Link>
 
           <AdminSidebarNav />
@@ -129,11 +123,8 @@ export default async function AdminLayout({
         {/* Mobile Header */}
         <header className="no-print border-b border-[#E6E3DC] bg-white lg:hidden">
           <div className="flex items-center justify-between px-4 py-3">
-            <Link href="/admin" className="flex items-center gap-2">
-              <span className="inline-block h-2.5 w-2.5 rounded-xs bg-[#141413]" />
-              <span className="text-sm font-semibold tracking-tight text-[#141413]">
-                {location.name}
-              </span>
+            <Link href="/admin" className="text-sm font-semibold tracking-tight text-[#141413]">
+              {location.name}
             </Link>
             <SignOutButton />
           </div>

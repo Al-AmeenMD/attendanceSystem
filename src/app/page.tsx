@@ -40,12 +40,9 @@ export default async function HomePage() {
       {/* Minimal Top Bar */}
       <header className="border-b border-[#E6E3DC] bg-white">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-xs bg-[#141413]" />
-            <span className="text-sm font-semibold tracking-tight text-[#141413]">
-              {location.name}
-            </span>
-          </div>
+          <span className="text-sm font-semibold tracking-tight text-[#141413]">
+            {location.name}
+          </span>
           <div className="flex items-center gap-3">
             {authCtx.staff?.role === 'admin' && (
               <Link
@@ -100,7 +97,7 @@ export default async function HomePage() {
             <div>
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="font-mono text-[11px] font-semibold tracking-wider text-[#8C8980] uppercase">
-                  Recent Shifts ({location.timezone})
+                  Recent Shifts
                 </h2>
                 <span className="font-mono text-[11px] text-[#8C8980]">
                   Last {recentLogs.length} entries

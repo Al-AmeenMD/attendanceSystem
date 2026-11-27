@@ -186,12 +186,9 @@ export function ScanClient({
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-between px-4 py-6">
       {/* Top Identity Bar */}
       <header className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="inline-block h-2.5 w-2.5 rounded-xs bg-[#141413]" />
-          <span className="text-sm font-semibold tracking-tight text-[#141413]">
-            {location.name}
-          </span>
-        </div>
+        <span className="text-sm font-semibold tracking-tight text-[#141413]">
+          {location.name}
+        </span>
         {staff?.role === 'admin' && (
           <Link
             href="/admin"
@@ -253,11 +250,8 @@ export function ScanClient({
         <div className="overflow-hidden border border-[#DFDCD4] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
           {/* Dark Carbon Live Clock Header */}
           <div className="bg-[#141413] px-5 py-5 text-[#FAF9F6]">
-            <div className="flex items-center justify-between font-mono text-[11px] text-[#A3A096]">
-              <span>{currentLocalDateLabel}</span>
-              <span>{location.timezone}</span>
-            </div>
-            <p className="mt-2 font-mono text-3xl font-medium tracking-tight tabular-nums">
+            <p className="font-mono text-[11px] text-[#A3A096]">{currentLocalDateLabel}</p>
+            <p className="mt-1.5 font-mono text-3xl font-medium tracking-tight tabular-nums">
               {currentLocalTime}
             </p>
           </div>

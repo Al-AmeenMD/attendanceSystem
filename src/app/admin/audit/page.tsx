@@ -30,7 +30,7 @@ export default async function AdminAuditPage() {
           <table className="w-full text-left text-xs">
             <thead className="border-b border-[#E6E3DC] bg-[#F5F3EE]/60 font-mono text-[10px] font-semibold tracking-wider text-[#8C8980] uppercase">
               <tr>
-                <th className="px-4 py-2.5">Timestamp ({location.timezone})</th>
+                <th className="px-4 py-2.5">Timestamp</th>
                 <th className="px-4 py-2.5">Actor</th>
                 <th className="px-4 py-2.5">Event</th>
                 <th className="px-4 py-2.5">IP</th>

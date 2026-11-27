@@ -296,7 +296,7 @@ export function AttendanceTableClient({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-mono text-[10px] font-semibold tracking-wider text-[#8C8980] uppercase">
-                    Check In ({timezone})
+                    Check In
                   </label>
                   <input
                     type="time"
