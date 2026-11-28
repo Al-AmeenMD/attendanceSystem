@@ -11,6 +11,7 @@ import {
   evaluateArrivalStatus,
   getLocalWorkDate,
   getShiftState,
+  resolveDaySchedule,
 } from '@/lib/attendance/time';
 import { evaluateLocationGuard, extractClientIp } from '@/lib/attendance/verification';
 import { createAdminSupabaseClient, getOrSeedPrimaryLocation } from '@/lib/supabase/admin';
@@ -100,6 +101,12 @@ export async function POST(request: Request) {
 
     const now = new Date();
     const workDate = getLocalWorkDate(now, location.timezone);
+    const todaySchedule = resolveDaySchedule(
+      now,
+      location.timezone,
+      location.weekly_schedule,
+      location.work_start_time
+    );
     const admin = createAdminSupabaseClient();
 
     const { data: existingLogData, error: fetchError } = await admin
@@ -114,6 +121,16 @@ export async function POST(request: Request) {
     }
 
     const existingLog = (existingLogData as AttendanceLogRow | null) ?? null;
+
+    if (!existingLog && !todaySchedule.enabled && !location.allow_off_day_checkins) {
+      return NextResponse.json(
+        {
+          error: `Attendance check-in is closed on ${todaySchedule.dayLabel}s. An Admin can enable off-day check-ins in Security & Schedule if needed.`,
+        },
+        { status: 403 }
+      );
+    }
+
     const shiftStatus = getShiftState(existingLog, now);
 
     if (shiftStatus.state === 'SHIFT_COMPLETED') {
@@ -162,12 +179,14 @@ export async function POST(request: Request) {
 
     if (!existingLog) {
       actionType = 'check_in';
-      const arrivalStatus = evaluateArrivalStatus(
-        now,
-        location.timezone,
-        location.work_start_time,
-        location.grace_period_minutes
-      );
+      const arrivalStatus = todaySchedule.enabled
+        ? evaluateArrivalStatus(
+            now,
+            location.timezone,
+            todaySchedule.start_time,
+            location.grace_period_minutes
+          )
+        : 'on_time';
 
       const { data: inserted, error: insertErr } = await admin
         .from('attendance_logs')

@@ -6,13 +6,25 @@ export type ShiftState =
   | 'READY_TO_CHECK_OUT'
   | 'SHIFT_COMPLETED';
 
+export type DayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+export interface DaySchedule {
+  enabled: boolean;
+  start_time: string; // HH:MM
+  end_time: string; // HH:MM
+}
+
+export type WeeklySchedule = Record<DayKey, DaySchedule>;
+
 export interface LocationRow {
   id: string;
   name: string;
   slug: string;
   qr_token: string;
   timezone: string;
-  work_start_time: string; // HH:MM:SS
+  work_start_time: string; // HH:MM:SS (legacy fallback)
+  weekly_schedule: WeeklySchedule;
+  allow_off_day_checkins: boolean;
   grace_period_minutes: number;
   wifi_check_enabled: boolean;
   allowed_ips: string[];

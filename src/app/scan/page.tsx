@@ -54,6 +54,8 @@ export default async function ScanPage({
         name: location.name,
         timezone: location.timezone,
         work_start_time: location.work_start_time,
+        weekly_schedule: location.weekly_schedule,
+        allow_off_day_checkins: location.allow_off_day_checkins ?? false,
         grace_period_minutes: location.grace_period_minutes,
         wifi_check_enabled: location.wifi_check_enabled,
         gps_check_enabled: location.gps_check_enabled,

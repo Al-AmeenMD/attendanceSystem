@@ -5,14 +5,22 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, ArrowUpRight, Check, Copy, ExternalLink } from 'lucide-react';
 import { GoogleSignInButton, SignOutButton, SwitchAccountButton } from '@/components/auth/AuthButtons';
-import { formatDuration, formatTimeInTimezone, getShiftState } from '@/lib/attendance/time';
+import {
+  format24hTo12h,
+  formatDuration,
+  formatTimeInTimezone,
+  getShiftState,
+  resolveDaySchedule,
+} from '@/lib/attendance/time';
 import { buildChromeIntentUrl, type WebViewDetection } from '@/lib/attendance/webview';
-import type { AttendanceLogRow, StaffRow } from '@/types/database';
+import type { AttendanceLogRow, StaffRow, WeeklySchedule } from '@/types/database';
 
 interface PublicLocationSummary {
   name: string;
   timezone: string;
   work_start_time: string;
+  weekly_schedule?: WeeklySchedule | null;
+  allow_off_day_checkins: boolean;
   grace_period_minutes: number;
   wifi_check_enabled: boolean;
   gps_check_enabled: boolean;
@@ -59,6 +67,18 @@ export function ScanClient({
   }, []);
 
   const shift = useMemo(() => getShiftState(todayLog, now), [todayLog, now]);
+  const todaySchedule = useMemo(
+    () =>
+      resolveDaySchedule(
+        now,
+        location.timezone,
+        location.weekly_schedule,
+        location.work_start_time
+      ),
+    [now, location.timezone, location.weekly_schedule, location.work_start_time]
+  );
+  const isClosedForCheckIn =
+    !todaySchedule.enabled && !location.allow_off_day_checkins && !todayLog;
   const nextScanPath = qrToken ? `/scan?t=${encodeURIComponent(qrToken)}` : '/scan';
   const chromeIntentUrl = currentUrl ? buildChromeIntentUrl(currentUrl) : null;
 
@@ -305,7 +325,11 @@ export function ScanClient({
                     <p className="mt-0.5 text-xs text-[#5C5A54]">{staff.department}</p>
                   </div>
                   <span className="font-mono text-[11px] text-[#8C8980]">
-                    Start {location.work_start_time.slice(0, 5)}
+                    {todaySchedule.enabled
+                      ? `${format24hTo12h(todaySchedule.start_time)} – ${format24hTo12h(
+                          todaySchedule.end_time
+                        )}`
+                      : 'Off day'}
                   </span>
                 </div>
 
@@ -324,23 +348,40 @@ export function ScanClient({
                 )}
 
                 {/* Shift Action States */}
-                {shift.state === 'READY_TO_CHECK_IN' && (
-                  <button
-                    type="button"
-                    disabled={submitting || showWebViewBlock}
-                    onClick={() => handlePunch(false)}
-                    className="flex w-full items-center justify-between rounded-lg bg-[#15803D] px-5 py-4 text-left text-white transition hover:bg-[#166534] active:translate-y-[0.5px] disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold">
-                        {submitting ? 'Verifying & Recording...' : 'Check In'}
-                      </p>
-                      <p className="mt-0.5 font-mono text-[11px] text-white/80">
-                        Grace window until +{location.grace_period_minutes}m
-                      </p>
-                    </div>
-                    <Check className="h-5 w-5" />
-                  </button>
+                {isClosedForCheckIn ? (
+                  <div className="border border-[#E6E3DC] bg-[#FAF9F6] p-4">
+                    <p className="font-mono text-[11px] font-semibold tracking-wider text-[#8C8980] uppercase">
+                      Closed on {todaySchedule.dayLabel}
+                    </p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#5C5A54]">
+                      Attendance check-ins are turned off for {todaySchedule.dayLabel}s. If there is
+                      a weekend session today, an Admin can enable off-day check-ins in Security
+                      &amp; Schedule.
+                    </p>
+                  </div>
+                ) : (
+                  shift.state === 'READY_TO_CHECK_IN' && (
+                    <button
+                      type="button"
+                      disabled={submitting || showWebViewBlock}
+                      onClick={() => handlePunch(false)}
+                      className="flex w-full items-center justify-between rounded-lg bg-[#15803D] px-5 py-4 text-left text-white transition hover:bg-[#166534] active:translate-y-[0.5px] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <div>
+                        <p className="text-sm font-semibold">
+                          {submitting ? 'Verifying & Recording...' : 'Check In'}
+                        </p>
+                        <p className="mt-0.5 font-mono text-[11px] text-white/80">
+                          {todaySchedule.enabled
+                            ? `${todaySchedule.dayLabel}: ${format24hTo12h(
+                                todaySchedule.start_time
+                              )} (+${location.grace_period_minutes}m grace)`
+                            : 'Off-day attendance enabled'}
+                        </p>
+                      </div>
+                      <Check className="h-5 w-5" />
+                    </button>
+                  )
                 )}
 
                 {shift.state === 'CHECKED_IN_COOLDOWN' && todayLog && (

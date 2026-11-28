@@ -1,6 +1,32 @@
-import type { ArrivalStatus, ShiftState } from '@/types/database';
+import type {
+  ArrivalStatus,
+  DayKey,
+  DaySchedule,
+  ShiftState,
+  WeeklySchedule,
+} from '@/types/database';
 
 export const DEFAULT_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
+
+export const DAY_ORDER: Array<{ key: DayKey; label: string; shortLabel: string }> = [
+  { key: 'mon', label: 'Monday', shortLabel: 'Mon' },
+  { key: 'tue', label: 'Tuesday', shortLabel: 'Tue' },
+  { key: 'wed', label: 'Wednesday', shortLabel: 'Wed' },
+  { key: 'thu', label: 'Thursday', shortLabel: 'Thu' },
+  { key: 'fri', label: 'Friday', shortLabel: 'Fri' },
+  { key: 'sat', label: 'Saturday', shortLabel: 'Sat' },
+  { key: 'sun', label: 'Sunday', shortLabel: 'Sun' },
+];
+
+export const DEFAULT_WEEKLY_SCHEDULE: WeeklySchedule = {
+  mon: { enabled: true, start_time: '10:00', end_time: '16:00' },
+  tue: { enabled: true, start_time: '10:00', end_time: '16:00' },
+  wed: { enabled: true, start_time: '10:00', end_time: '16:00' },
+  thu: { enabled: true, start_time: '10:00', end_time: '16:00' },
+  fri: { enabled: true, start_time: '10:00', end_time: '17:00' },
+  sat: { enabled: true, start_time: '14:00', end_time: '17:00' },
+  sun: { enabled: false, start_time: '10:00', end_time: '16:00' },
+};
 
 export interface LocalDateTimeParts {
   year: number;
@@ -47,9 +73,89 @@ export function getLocalWorkDate(date: Date, timezone: string): string {
   return getLocalDateTimeParts(date, timezone).workDate;
 }
 
+export function getLocalDayKey(date: Date, timezone: string): DayKey {
+  const short = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    weekday: 'short',
+  })
+    .format(date)
+    .toLowerCase()
+    .slice(0, 3);
+
+  if (
+    short === 'mon' ||
+    short === 'tue' ||
+    short === 'wed' ||
+    short === 'thu' ||
+    short === 'fri' ||
+    short === 'sat' ||
+    short === 'sun'
+  ) {
+    return short;
+  }
+  return 'mon';
+}
+
+export function normalizeWeeklySchedule(
+  raw: Partial<WeeklySchedule> | null | undefined,
+  fallbackStartTime = '10:00'
+): WeeklySchedule {
+  const cleanFallback = fallbackStartTime.slice(0, 5);
+  const result = {} as WeeklySchedule;
+
+  for (const { key } of DAY_ORDER) {
+    const def = DEFAULT_WEEKLY_SCHEDULE[key];
+    const entry = raw?.[key];
+    result[key] = {
+      enabled: typeof entry?.enabled === 'boolean' ? entry.enabled : def.enabled,
+      start_time:
+        typeof entry?.start_time === 'string' && /^\d{2}:\d{2}/.test(entry.start_time)
+          ? entry.start_time.slice(0, 5)
+          : def.start_time || cleanFallback,
+      end_time:
+        typeof entry?.end_time === 'string' && /^\d{2}:\d{2}/.test(entry.end_time)
+          ? entry.end_time.slice(0, 5)
+          : def.end_time,
+    };
+  }
+
+  return result;
+}
+
+export interface ResolvedDaySchedule extends DaySchedule {
+  dayKey: DayKey;
+  dayLabel: string;
+}
+
+export function resolveDaySchedule(
+  date: Date,
+  timezone: string,
+  weeklySchedule?: Partial<WeeklySchedule> | null,
+  fallbackStartTime = '10:00'
+): ResolvedDaySchedule {
+  const dayKey = getLocalDayKey(date, timezone);
+  const normalized = normalizeWeeklySchedule(weeklySchedule, fallbackStartTime);
+  const meta = DAY_ORDER.find((d) => d.key === dayKey)!;
+
+  return {
+    dayKey,
+    dayLabel: meta.label,
+    ...normalized[dayKey],
+  };
+}
+
+export function format24hTo12h(hhmm: string): string {
+  const [hStr, mStr] = hhmm.slice(0, 5).split(':');
+  const h = Number(hStr ?? 0);
+  const m = Number(mStr ?? 0);
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}:${String(m).padStart(2, '0')} ${suffix}`;
+}
+
 export function parseWorkStartTimeSeconds(workStartTime: string): number {
   const segments = workStartTime.trim().split(':').map(Number);
-  const hours = segments[0] ?? 9;
+  const hours = segments[0] ?? 10;
   const minutes = segments[1] ?? 0;
   const seconds = segments[2] ?? 0;
   return hours * 3600 + minutes * 60 + seconds;
@@ -96,11 +202,6 @@ export function getShiftState(
   return { state: 'READY_TO_CHECK_OUT', cooldownRemainingSeconds: 0 };
 }
 
-/**
- * Converts a local date ("YYYY-MM-DD") and local time ("HH:MM" or "HH:MM:SS")
- * in the hub's IANA timezone into an accurate UTC ISO timestamp string.
- * Used when admins manually override or close shifts in the hub's local time.
- */
 export function localDateTimeToUtcIso(
   workDate: string,
   localTime: string,
@@ -112,7 +213,6 @@ export function localDateTimeToUtcIso(
   const minute = timeParts[1] ?? 0;
   const second = timeParts[2] ?? 0;
 
-  // Initial guess treating local components as UTC, then refine by timezone offset diff
   const utcGuessMs = Date.UTC(year, month - 1, day, hour, minute, second);
   const guessDate = new Date(utcGuessMs);
   const actualParts = getLocalDateTimeParts(guessDate, timezone);

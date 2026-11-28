@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Crosshair, Plus, X } from 'lucide-react';
+import { DAY_ORDER, normalizeWeeklySchedule } from '@/lib/attendance/time';
 import { classifyIpEntry, type IpVersion } from '@/lib/attendance/verification';
-import type { LocationRow } from '@/types/database';
+import type { DayKey, LocationRow, WeeklySchedule } from '@/types/database';
 
 interface SettingsFormClientProps {
   location: LocationRow;
@@ -61,7 +62,12 @@ export function SettingsFormClient({
   const router = useRouter();
   const [name, setName] = useState(location.name);
   const [timezone, setTimezone] = useState(location.timezone);
-  const [workStartTime, setWorkStartTime] = useState(location.work_start_time.slice(0, 5));
+  const [weeklySchedule, setWeeklySchedule] = useState<WeeklySchedule>(() =>
+    normalizeWeeklySchedule(location.weekly_schedule, location.work_start_time)
+  );
+  const [allowOffDayCheckins, setAllowOffDayCheckins] = useState<boolean>(
+    location.allow_off_day_checkins ?? false
+  );
   const [gracePeriodMinutes, setGracePeriodMinutes] = useState(location.grace_period_minutes);
 
   const [wifiCheckEnabled, setWifiCheckEnabled] = useState(location.wifi_check_enabled);
@@ -86,6 +92,19 @@ export function SettingsFormClient({
   const [capturingGps, setCapturingGps] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  function updateDaySchedule(
+    dayKey: DayKey,
+    patch: Partial<{ enabled: boolean; start_time: string; end_time: string }>
+  ) {
+    setWeeklySchedule((prev) => ({
+      ...prev,
+      [dayKey]: {
+        ...prev[dayKey],
+        ...patch,
+      },
+    }));
+  }
 
   function addIpEntry(raw: string) {
     const classified = classifyIpEntry(raw);
@@ -140,7 +159,8 @@ export function SettingsFormClient({
         body: JSON.stringify({
           name,
           timezone,
-          workStartTime,
+          weeklySchedule,
+          allowOffDayCheckins,
           gracePeriodMinutes: Number(gracePeriodMinutes),
           wifiCheckEnabled,
           allowedIps,
@@ -198,7 +218,103 @@ export function SettingsFormClient({
       )}
 
       <div className="divide-y divide-[#E6E3DC] border border-[#E6E3DC] bg-white">
-        {/* Row 1: Office Wi-Fi IP */}
+        {/* Row 1: Weekly Operating Schedule */}
+        <section className="grid grid-cols-1 gap-6 p-6 md:grid-cols-3">
+          <div>
+            <h2 className="text-sm font-semibold text-[#141413]">Weekly Schedule</h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#5C5A54]">
+              Set working days, resumption times, and closing hours for each day of the week.
+            </p>
+            <div className="mt-4 space-y-3 border-t border-[#EFECE6] pt-4">
+              <div>
+                <label className="block font-mono text-[10px] font-semibold tracking-wider text-[#8C8980] uppercase">
+                  Late Grace Period (mins)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={240}
+                  value={gracePeriodMinutes}
+                  onChange={(e) => setGracePeriodMinutes(Number(e.target.value))}
+                  className="mt-1 w-28 rounded-md border border-[#D8D5CD] px-3 py-1.5 font-mono text-xs text-[#141413]"
+                />
+              </div>
+
+              <div className="flex items-start justify-between gap-3 pt-1">
+                <div>
+                  <p className="text-xs font-medium text-[#141413]">Allow off-day check-ins</p>
+                  <p className="mt-0.5 text-[11px] text-[#8C8980]">
+                    When off, scans on closed days (e.g. Sunday) are blocked.
+                  </p>
+                </div>
+                <Switch
+                  checked={allowOffDayCheckins}
+                  onChange={setAllowOffDayCheckins}
+                  label="Allow check-ins on closed days"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="md:col-span-2">
+            <div className="divide-y divide-[#EFECE6] border border-[#E6E3DC]">
+              {DAY_ORDER.map(({ key, label }) => {
+                const day = weeklySchedule[key];
+                return (
+                  <div
+                    key={key}
+                    className={`flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs ${
+                      day.enabled ? 'bg-white' : 'bg-[#FAF9F6] text-[#8C8980]'
+                    }`}
+                  >
+                    <div className="flex w-36 items-center gap-3">
+                      <Switch
+                        checked={day.enabled}
+                        onChange={(next) => updateDaySchedule(key, { enabled: next })}
+                        label={`Toggle ${label}`}
+                      />
+                      <span
+                        className={`font-medium ${
+                          day.enabled ? 'text-[#141413]' : 'text-[#8C8980]'
+                        }`}
+                      >
+                        {label}
+                      </span>
+                    </div>
+
+                    {day.enabled ? (
+                      <div className="flex items-center gap-2 font-mono">
+                        <input
+                          type="time"
+                          value={day.start_time}
+                          onChange={(e) =>
+                            updateDaySchedule(key, { start_time: e.target.value })
+                          }
+                          className="rounded border border-[#D8D5CD] bg-white px-2.5 py-1 text-xs text-[#141413]"
+                        />
+                        <span className="text-[#8C8980]">to</span>
+                        <input
+                          type="time"
+                          value={day.end_time}
+                          onChange={(e) =>
+                            updateDaySchedule(key, { end_time: e.target.value })
+                          }
+                          className="rounded border border-[#D8D5CD] bg-white px-2.5 py-1 text-xs text-[#141413]"
+                        />
+                      </div>
+                    ) : (
+                      <span className="font-mono text-[11px] text-[#8C8980]">
+                        Closed {allowOffDayCheckins ? '(check-in allowed)' : '(no check-ins)'}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Row 2: Office Wi-Fi IP */}
         <section className="grid grid-cols-1 gap-6 p-6 md:grid-cols-3">
           <div>
             <div className="flex items-center justify-between md:block">
@@ -218,7 +334,6 @@ export function SettingsFormClient({
           </div>
 
           <div className="space-y-4 md:col-span-2">
-            {/* Current IP Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2 border border-[#EFECE6] bg-[#FAF9F6] px-3.5 py-2.5 text-xs">
               <div className="flex items-center gap-2">
                 <span className="text-[#8C8980]">Your IP:</span>
@@ -312,7 +427,7 @@ export function SettingsFormClient({
           </div>
         </section>
 
-        {/* Row 2: GPS Geofence */}
+        {/* Row 3: GPS Geofence */}
         <section className="grid grid-cols-1 gap-6 p-6 md:grid-cols-3">
           <div>
             <div className="flex items-center justify-between md:block">
@@ -385,7 +500,7 @@ export function SettingsFormClient({
           </div>
         </section>
 
-        {/* Row 3: Device Binding */}
+        {/* Row 4: Device Binding */}
         <section className="grid grid-cols-1 gap-6 p-6 md:grid-cols-3">
           <div>
             <h2 className="text-sm font-semibold text-[#141413]">Device Lock</h2>
@@ -408,12 +523,12 @@ export function SettingsFormClient({
           </div>
         </section>
 
-        {/* Row 4: Hub Schedule */}
+        {/* Row 5: Organisation Identity */}
         <section className="grid grid-cols-1 gap-6 p-6 md:grid-cols-3">
           <div>
-            <h2 className="text-sm font-semibold text-[#141413]">Hub &amp; Schedule</h2>
+            <h2 className="text-sm font-semibold text-[#141413]">Organisation</h2>
             <p className="mt-1 text-xs leading-relaxed text-[#5C5A54]">
-              Controls the name on printed posters, local work-date boundaries, and late cutoffs.
+              Controls the name printed on posters and timezone used for daily date boundaries.
             </p>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:col-span-2">
@@ -431,7 +546,7 @@ export function SettingsFormClient({
             </div>
             <div>
               <label className="block font-mono text-[10px] font-semibold tracking-wider text-[#8C8980] uppercase">
-                Timezone
+                System Timezone
               </label>
               <select
                 value={timezone}
@@ -444,31 +559,6 @@ export function SettingsFormClient({
                   </option>
                 ))}
               </select>
-            </div>
-            <div>
-              <label className="block font-mono text-[10px] font-semibold tracking-wider text-[#8C8980] uppercase">
-                Work Start Time
-              </label>
-              <input
-                type="time"
-                required
-                value={workStartTime}
-                onChange={(e) => setWorkStartTime(e.target.value)}
-                className="mt-1 w-full rounded-md border border-[#D8D5CD] px-3 py-2 font-mono text-xs text-[#141413]"
-              />
-            </div>
-            <div>
-              <label className="block font-mono text-[10px] font-semibold tracking-wider text-[#8C8980] uppercase">
-                Grace Period (mins)
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={240}
-                value={gracePeriodMinutes}
-                onChange={(e) => setGracePeriodMinutes(Number(e.target.value))}
-                className="mt-1 w-full rounded-md border border-[#D8D5CD] px-3 py-2 font-mono text-xs text-[#141413]"
-              />
             </div>
           </div>
         </section>

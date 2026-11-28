@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { randomBytes } from 'node:crypto';
+import { DEFAULT_WEEKLY_SCHEDULE } from '@/lib/attendance/time';
 import type { LocationRow } from '@/types/database';
 
 export function createAdminSupabaseClient() {
@@ -41,7 +42,9 @@ export async function getOrSeedPrimaryLocation(): Promise<LocationRow> {
       slug: 'main-hub',
       qr_token: qrToken,
       timezone: 'Africa/Lagos',
-      work_start_time: '09:00:00',
+      work_start_time: '10:00:00',
+      weekly_schedule: DEFAULT_WEEKLY_SCHEDULE,
+      allow_off_day_checkins: false,
       grace_period_minutes: 15,
       wifi_check_enabled: false,
       allowed_ips: [],

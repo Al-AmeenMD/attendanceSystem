@@ -1,5 +1,5 @@
 import { AttendanceTableClient } from '@/components/admin/AttendanceTableClient';
-import { getLocalWorkDate } from '@/lib/attendance/time';
+import { format24hTo12h, getLocalWorkDate, resolveDaySchedule } from '@/lib/attendance/time';
 import { createAdminSupabaseClient, getOrSeedPrimaryLocation } from '@/lib/supabase/admin';
 import type { AttendanceWithStaff, StaffRow } from '@/types/database';
 
@@ -17,7 +17,14 @@ export default async function AdminOverviewPage({
 }) {
   const params = await searchParams;
   const location = await getOrSeedPrimaryLocation();
-  const todayWorkDate = getLocalWorkDate(new Date(), location.timezone);
+  const now = new Date();
+  const todayWorkDate = getLocalWorkDate(now, location.timezone);
+  const todaySchedule = resolveDaySchedule(
+    now,
+    location.timezone,
+    location.weekly_schedule,
+    location.work_start_time
+  );
 
   const sevenDaysAgoDate = getLocalWorkDate(
     new Date(Date.now() - 6 * 24 * 60 * 60 * 1000),
@@ -67,13 +74,19 @@ export default async function AdminOverviewPage({
   const presentNowCount = todayLogs.filter((l) => !l.check_out_at).length;
   const checkedOutTodayCount = todayLogs.filter((l) => Boolean(l.check_out_at)).length;
   const lateTodayCount = todayLogs.filter((l) => l.arrival_status === 'late').length;
-  const yetToArriveCount = Math.max(0, activeStaff.length - todayLogs.length);
+  const yetToArriveCount = todaySchedule.enabled
+    ? Math.max(0, activeStaff.length - todayLogs.length)
+    : 0;
 
   const metrics = [
     {
       label: 'In office now',
       value: presentNowCount,
-      meta: todayWorkDate,
+      meta: todaySchedule.enabled
+        ? `${todaySchedule.dayLabel} (${format24hTo12h(todaySchedule.start_time)} – ${format24hTo12h(
+            todaySchedule.end_time
+          )})`
+        : `${todaySchedule.dayLabel} (Closed)`,
     },
     {
       label: 'Checked out',
@@ -83,12 +96,16 @@ export default async function AdminOverviewPage({
     {
       label: 'Late arrivals',
       value: lateTodayCount,
-      meta: `After ${location.work_start_time.slice(0, 5)} +${location.grace_period_minutes}m`,
+      meta: todaySchedule.enabled
+        ? `After ${format24hTo12h(todaySchedule.start_time)} +${location.grace_period_minutes}m`
+        : 'Off day',
     },
     {
       label: 'Not yet in',
       value: yetToArriveCount,
-      meta: `Of ${activeStaff.length} active staff`,
+      meta: todaySchedule.enabled
+        ? `Of ${activeStaff.length} active staff`
+        : 'Closed today',
     },
   ];
 
